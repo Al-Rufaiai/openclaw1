@@ -123,10 +123,11 @@ export async function applySessionsPatchToStore(params: {
 
   if ("thinkingLevel" in patch) {
     const raw = patch.thinkingLevel;
-    if (raw === null) {
-      delete next.thinkingLevel;
-    } else if (raw !== undefined) {
-      const normalized = normalizeThinkLevel(String(raw));
+    if (raw !== undefined) {
+      // Treat `null` as "off" for consistency with internal directive handlers
+      // and to prevent API clients from triggering the same bug where thinking
+      // re-enables when null is sent (falls back to model default).
+      const normalized = normalizeThinkLevel(raw === null ? "off" : String(raw));
       if (!normalized) {
         const hintProvider = existing?.providerOverride?.trim() || resolvedDefault.provider;
         const hintModel = existing?.modelOverride?.trim() || resolvedDefault.model;
@@ -134,11 +135,7 @@ export async function applySessionsPatchToStore(params: {
           `invalid thinkingLevel (use ${formatThinkingLevels(hintProvider, hintModel, "|")})`,
         );
       }
-      if (normalized === "off") {
-        delete next.thinkingLevel;
-      } else {
-        next.thinkingLevel = normalized;
-      }
+      next.thinkingLevel = normalized;
     }
   }
 

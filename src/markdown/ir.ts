@@ -587,6 +587,9 @@ function renderTokens(tokens: MarkdownToken[], state: RenderState): void {
         break;
       case "bullet_list_close":
         state.env.listStack.pop();
+        if (state.env.listStack.length === 0) {
+          state.text += "\n";
+        }
         break;
       case "ordered_list_open": {
         const start = Number(getAttr(token, "start") ?? "1");
@@ -595,6 +598,9 @@ function renderTokens(tokens: MarkdownToken[], state: RenderState): void {
       }
       case "ordered_list_close":
         state.env.listStack.pop();
+        if (state.env.listStack.length === 0) {
+          state.text += "\n";
+        }
         break;
       case "list_item_open":
         appendListPrefix(state);

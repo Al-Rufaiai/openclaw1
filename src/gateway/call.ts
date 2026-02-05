@@ -113,8 +113,20 @@ export function buildGatewayConnectionDetails(
         ? `${scheme}://${lanIPv4}:${localPort}`
         : `${scheme}://127.0.0.1:${localPort}`;
   // Support env var override for scenarios where loopback is unavailable (e.g., VPN split tunneling)
+  const openclawEnvUrl = process.env.OPENCLAW_GATEWAY_URL?.trim();
+  const clawdbotEnvUrl = process.env.CLAWDBOT_GATEWAY_URL?.trim();
   const envUrlOverride =
-    process.env.OPENCLAW_GATEWAY_URL?.trim() || process.env.CLAWDBOT_GATEWAY_URL?.trim();
+    openclawEnvUrl && openclawEnvUrl.length > 0
+      ? openclawEnvUrl
+      : clawdbotEnvUrl && clawdbotEnvUrl.length > 0
+        ? clawdbotEnvUrl
+        : undefined;
+  const envUrlSource =
+    openclawEnvUrl && openclawEnvUrl.length > 0
+      ? "env OPENCLAW_GATEWAY_URL"
+      : clawdbotEnvUrl && clawdbotEnvUrl.length > 0
+        ? "env CLAWDBOT_GATEWAY_URL"
+        : undefined;
   const urlOverride =
     typeof options.url === "string" && options.url.trim().length > 0
       ? options.url.trim()
@@ -125,8 +137,8 @@ export function buildGatewayConnectionDetails(
   const url = urlOverride || remoteUrl || localUrl;
   const urlSource = options.url?.trim()
     ? "cli --url"
-    : envUrlOverride
-      ? "env OPENCLAW_GATEWAY_URL"
+    : envUrlSource
+      ? envUrlSource
       : remoteUrl
         ? "config gateway.remote.url"
         : remoteMisconfigured
@@ -172,13 +184,26 @@ export async function callGateway<T = Record<string, unknown>>(
   const config = opts.config ?? loadConfig();
   const isRemoteMode = config.gateway?.mode === "remote";
   const remote = isRemoteMode ? config.gateway?.remote : undefined;
-  const urlOverride =
+  const cliUrlOverride =
     typeof opts.url === "string" && opts.url.trim().length > 0 ? opts.url.trim() : undefined;
+  // Env var override also requires explicit auth (same as --url)
+  const openclawEnvUrl = process.env.OPENCLAW_GATEWAY_URL?.trim();
+  const clawdbotEnvUrl = process.env.CLAWDBOT_GATEWAY_URL?.trim();
+  const envUrlOverride =
+    openclawEnvUrl && openclawEnvUrl.length > 0
+      ? openclawEnvUrl
+      : clawdbotEnvUrl && clawdbotEnvUrl.length > 0
+        ? clawdbotEnvUrl
+        : undefined;
+  const urlOverride = cliUrlOverride ?? envUrlOverride;
   const explicitAuth = resolveExplicitGatewayAuth({ token: opts.token, password: opts.password });
   ensureExplicitGatewayAuth({
     urlOverride,
     auth: explicitAuth,
-    errorHint: "Fix: pass --token or --password (or gatewayToken in tools).",
+    errorHint:
+      urlOverride === envUrlOverride
+        ? "Fix: pass --token or --password, or set OPENCLAW_GATEWAY_TOKEN."
+        : "Fix: pass --token or --password (or gatewayToken in tools).",
     configPath: opts.configPath ?? resolveConfigPath(process.env, resolveStateDir(process.env)),
   });
   const remoteUrl =

@@ -287,6 +287,36 @@ describe("buildGatewayConnectionDetails", () => {
     expect(details.url).toBe("wss://cli-override.example/ws");
     expect(details.urlSource).toBe("cli --url");
   });
+
+  it("reports correct env var name when CLAWDBOT_GATEWAY_URL is used", () => {
+    process.env.CLAWDBOT_GATEWAY_URL = "wss://legacy-env.example/ws";
+    loadConfig.mockReturnValue({
+      gateway: { mode: "local", bind: "loopback" },
+    });
+    resolveGatewayPort.mockReturnValue(18800);
+    pickPrimaryTailnetIPv4.mockReturnValue(undefined);
+    pickPrimaryLanIPv4.mockReturnValue(undefined);
+
+    const details = buildGatewayConnectionDetails();
+
+    expect(details.url).toBe("wss://legacy-env.example/ws");
+    expect(details.urlSource).toBe("env CLAWDBOT_GATEWAY_URL");
+  });
+
+  it("ignores whitespace-only env var", () => {
+    process.env.OPENCLAW_GATEWAY_URL = "   ";
+    loadConfig.mockReturnValue({
+      gateway: { mode: "local", bind: "loopback" },
+    });
+    resolveGatewayPort.mockReturnValue(18800);
+    pickPrimaryTailnetIPv4.mockReturnValue(undefined);
+    pickPrimaryLanIPv4.mockReturnValue(undefined);
+
+    const details = buildGatewayConnectionDetails();
+
+    expect(details.url).toBe("ws://127.0.0.1:18800");
+    expect(details.urlSource).toBe("local loopback");
+  });
 });
 
 describe("callGateway error details", () => {
@@ -382,6 +412,8 @@ describe("callGateway url override auth requirements", () => {
   afterEach(() => {
     delete process.env.OPENCLAW_GATEWAY_TOKEN;
     delete process.env.OPENCLAW_GATEWAY_PASSWORD;
+    delete process.env.OPENCLAW_GATEWAY_URL;
+    delete process.env.CLAWDBOT_GATEWAY_URL;
   });
 
   it("throws when url override is set without explicit credentials", async () => {
@@ -397,6 +429,19 @@ describe("callGateway url override auth requirements", () => {
     await expect(
       callGateway({ method: "health", url: "wss://override.example/ws" }),
     ).rejects.toThrow("explicit credentials");
+  });
+
+  it("throws when env var url override is set without explicit credentials", async () => {
+    process.env.OPENCLAW_GATEWAY_URL = "wss://env-override.example/ws";
+    process.env.OPENCLAW_GATEWAY_TOKEN = "env-token";
+    loadConfig.mockReturnValue({
+      gateway: {
+        mode: "local",
+        auth: { token: "local-token" },
+      },
+    });
+
+    await expect(callGateway({ method: "health" })).rejects.toThrow("explicit credentials");
   });
 });
 

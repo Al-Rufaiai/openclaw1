@@ -924,12 +924,6 @@ export async function monitorMattermostProvider(opts: MonitorMattermostOpts = {}
             data: { token: botToken },
           }),
         );
-        // Start ping interval to keep the connection alive
-        pingInterval = setInterval(() => {
-          if (ws.readyState === WebSocket.OPEN) {
-            ws.ping();
-          }
-        }, WS_PING_INTERVAL_MS);
       });
 
       ws.on("message", async (data) => {
@@ -938,6 +932,15 @@ export async function monitorMattermostProvider(opts: MonitorMattermostOpts = {}
         try {
           payload = JSON.parse(raw) as MattermostEventPayload;
         } catch {
+          return;
+        }
+        // Start ping interval after successful authentication (hello event)
+        if (payload.event === "hello" && !pingInterval) {
+          pingInterval = setInterval(() => {
+            if (ws.readyState === WebSocket.OPEN) {
+              ws.ping();
+            }
+          }, WS_PING_INTERVAL_MS);
           return;
         }
         if (payload.event !== "posted") {

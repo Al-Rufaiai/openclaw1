@@ -284,6 +284,7 @@ class NodeRuntime(context: Context) {
   val manualHost: StateFlow<String> = prefs.manualHost
   val manualPort: StateFlow<Int> = prefs.manualPort
   val manualTls: StateFlow<Boolean> = prefs.manualTls
+  val manualToken: StateFlow<String> = prefs.manualToken
   val lastDiscoveredStableId: StateFlow<String> = prefs.lastDiscoveredStableId
   val canvasDebugStatusEnabled: StateFlow<Boolean> = prefs.canvasDebugStatusEnabled
 
@@ -428,6 +429,10 @@ class NodeRuntime(context: Context) {
     prefs.setManualTls(value)
   }
 
+  fun setManualToken(value: String) {
+    prefs.setManualToken(value)
+  }
+
   fun setCanvasDebugStatusEnabled(value: Boolean) {
     prefs.setCanvasDebugStatusEnabled(value)
   }
@@ -557,6 +562,18 @@ class NodeRuntime(context: Context) {
     nodeSession.reconnect()
   }
 
+  private fun connect(endpoint: GatewayEndpoint, tokenOverride: String?) {
+    connectedEndpoint = endpoint
+    operatorStatusText = "Connecting…"
+    nodeStatusText = "Connecting…"
+    updateStatus()
+    val token = tokenOverride?.takeIf { it.isNotEmpty() } ?: prefs.loadGatewayToken()
+    val password = prefs.loadGatewayPassword()
+    val tls = resolveTlsParams(endpoint)
+    operatorSession.connect(endpoint, token, password, buildOperatorConnectOptions(), tls)
+    nodeSession.connect(endpoint, token, password, buildNodeConnectOptions(), tls)
+  }
+
   fun connect(endpoint: GatewayEndpoint) {
     connectedEndpoint = endpoint
     operatorStatusText = "Connecting…"
@@ -604,6 +621,8 @@ class NodeRuntime(context: Context) {
       _statusText.value = "Failed: invalid manual host/port"
       return
     }
+    val token = manualToken.value.trim().takeIf { it.isNotEmpty() }
+    connect(GatewayEndpoint.manual(host = host, port = port), token)
     connect(GatewayEndpoint.manual(host = host, port = port))
   }
 

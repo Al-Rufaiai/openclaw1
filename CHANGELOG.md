@@ -4,6 +4,9 @@ Docs: https://docs.openclaw.ai
 
 ## 2026.2.4
 
+### Fixed
+- Fixed reasoning models that don't support the `reasoning_effort` parameter (like XAI's `grok-4-1-fast-reasoning`) by respecting the `supportsReasoningEffort` compat flag in model configurations
+
 ### Changes
 
 - Agents: bump pi-mono packages to 0.52.5. (#9949) Thanks @gumadeiras.

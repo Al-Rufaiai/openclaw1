@@ -105,14 +105,26 @@ export const registerTelegramHandlers = ({
         await processMessage(last.ctx, last.allMedia, last.storeAllowFrom);
         return;
       }
-      const combinedText = entries
+      // Sort entries by message_id to ensure stable ordering of text and media
+      // (debouncer may flush in non-deterministic order)
+      const sortedEntries = entries.toSorted((a, b) => {
+        const aId = a.msg.message_id ?? 0;
+        const bId = b.msg.message_id ?? 0;
+        return aId - bId;
+      });
+
+      const combinedText = sortedEntries
         .map((entry) => entry.msg.text ?? entry.msg.caption ?? "")
         .filter(Boolean)
         .join("\n");
-      if (!combinedText.trim()) {
+      // Collect all media from all entries (now in message_id order)
+      const allCombinedMedia = sortedEntries.flatMap((entry) => entry.allMedia);
+      // Skip only if there's no text AND no media (completely empty message)
+      if (!combinedText.trim() && allCombinedMedia.length === 0) {
         return;
       }
-      const first = entries[0];
+      const first = sortedEntries[0];
+      const sortedLast = sortedEntries[sortedEntries.length - 1];
       const baseCtx = first.ctx;
       const getFile =
         typeof baseCtx.getFile === "function" ? baseCtx.getFile.bind(baseCtx) : async () => ({});
@@ -122,12 +134,14 @@ export const registerTelegramHandlers = ({
         caption: undefined,
         caption_entities: undefined,
         entities: undefined,
-        date: last.msg.date ?? first.msg.date,
+        date: sortedLast.msg.date ?? first.msg.date,
       };
-      const messageIdOverride = last.msg.message_id ? String(last.msg.message_id) : undefined;
+      const messageIdOverride = sortedLast.msg.message_id
+        ? String(sortedLast.msg.message_id)
+        : undefined;
       await processMessage(
         { message: syntheticMessage, me: baseCtx.me, getFile },
-        [],
+        allCombinedMedia,
         first.storeAllowFrom,
         messageIdOverride ? { messageIdOverride } : undefined,
       );

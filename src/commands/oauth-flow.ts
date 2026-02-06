@@ -20,11 +20,23 @@ export function createVpsAwareOAuthHandlers(params: {
   const manualPromptMessage =
     params.manualPromptMessage ?? "Paste the redirect URL (or authorization code)";
   let manualCodePromise: Promise<string> | undefined;
+  let spinnerStopped = false;
+  const stopSpinnerOnce = (message: string) => {
+    if (spinnerStopped) {
+      return;
+    }
+    spinnerStopped = true;
+    params.spin.stop(message);
+  };
 
   return {
     onAuth: async ({ url }) => {
       if (params.isRemote) {
-        params.spin.stop("OAuth URL ready");
+        if (manualCodePromise) {
+          params.runtime.log(`\nOpen this URL in your LOCAL browser:\n\n${url}\n`);
+          return;
+        }
+        stopSpinnerOnce("OAuth URL ready");
         params.runtime.log(`\nOpen this URL in your LOCAL browser:\n\n${url}\n`);
         manualCodePromise = params.prompter
           .text({

@@ -40,6 +40,7 @@ import {
   updateExecApprovalsFormValue,
 } from "./controllers/exec-approvals.ts";
 import { loadLogs } from "./controllers/logs.ts";
+import { restartGateway } from "./controllers/gateway.ts";
 import { loadNodes } from "./controllers/nodes.ts";
 import { loadPresence } from "./controllers/presence.ts";
 import { deleteSession, loadSessions, patchSession } from "./controllers/sessions.ts";
@@ -47,12 +48,15 @@ import {
   installSkill,
   loadSkills,
   saveSkillApiKey,
+  saveSkillEnvVar,
   updateSkillEdit,
+  updateSkillEnvEdit,
   updateSkillEnabled,
 } from "./controllers/skills.ts";
 import { loadUsage, loadSessionTimeSeries, loadSessionLogs } from "./controllers/usage.ts";
 import { icons } from "./icons.ts";
 import { normalizeBasePath, TAB_GROUPS, subtitleForTab, titleForTab } from "./navigation.ts";
+import { pathForTab } from "./navigation.ts";
 
 // Module-scope debounce for usage date changes (avoids type-unsafe hacks on state object)
 let usageDateDebounceTimeout: number | null = null;
@@ -67,6 +71,7 @@ import { renderChannels } from "./views/channels.ts";
 import { renderChat } from "./views/chat.ts";
 import { renderConfig } from "./views/config.ts";
 import { renderCron } from "./views/cron.ts";
+import { renderCommandCenter } from "./views/command-center.ts";
 import { renderDebug } from "./views/debug.ts";
 import { renderExecApprovalPrompt } from "./views/exec-approval.ts";
 import { renderGatewayUrlConfirmation } from "./views/gateway-url-confirmation.ts";
@@ -236,6 +241,21 @@ export function renderApp(state: AppViewState) {
                 },
                 onConnect: () => state.connect(),
                 onRefresh: () => state.loadOverview(),
+                onRestartGateway: () =>
+                  restartGateway(state, {
+                    reason: "dashboard.quick-actions",
+                    sessionKey: state.sessionKey,
+                  }),
+                onOpenConfig: () => {
+                  window.location.href = pathForTab("config", state.basePath);
+                },
+                onRunUpdate: () => runUpdate(state),
+                onStopLegacyGateway: window.openclawDesktop?.legacyGatewayStop
+                  ? () => void window.openclawDesktop?.legacyGatewayStop?.()
+                  : undefined,
+                onUninstallLegacyGateway: window.openclawDesktop?.legacyGatewayUninstall
+                  ? () => void window.openclawDesktop?.legacyGatewayUninstall?.()
+                  : undefined,
               })
             : nothing
         }
@@ -959,13 +979,17 @@ export function renderApp(state: AppViewState) {
                 error: state.skillsError,
                 filter: state.skillsFilter,
                 edits: state.skillEdits,
+                envEdits: state.skillEnvEdits,
                 messages: state.skillMessages,
                 busyKey: state.skillsBusyKey,
                 onFilterChange: (next) => (state.skillsFilter = next),
                 onRefresh: () => loadSkills(state, { clearMessages: true }),
                 onToggle: (key, enabled) => updateSkillEnabled(state, key, enabled),
                 onEdit: (key, value) => updateSkillEdit(state, key, value),
+                onEditEnv: (skillKey, envKey, value) =>
+                  updateSkillEnvEdit(state, skillKey, envKey, value),
                 onSaveKey: (key) => saveSkillApiKey(state, key),
+                onSaveEnv: (skillKey, envKey) => saveSkillEnvVar(state, skillKey, envKey),
                 onInstall: (skillKey, name, installId) =>
                   installSkill(state, skillKey, name, installId),
               })
@@ -1214,6 +1238,7 @@ export function renderApp(state: AppViewState) {
             : nothing
         }
       </main>
+      ${renderCommandCenter(state)}
       ${renderExecApprovalPrompt(state)}
       ${renderGatewayUrlConfirmation(state)}
     </div>

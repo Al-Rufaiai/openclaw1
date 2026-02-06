@@ -39,7 +39,15 @@ export type AuthChoice =
   | "skip";
 export type GatewayAuthChoice = "token" | "password";
 export type ResetScope = "config" | "config+creds+sessions" | "full";
-export type GatewayBind = "loopback" | "lan" | "auto" | "custom" | "tailnet";
+export type GatewayBind =
+  | "loopback"
+  | "lan"
+  | "auto"
+  | "custom"
+  | "tailnet"
+  | "overlay"
+  | "zerotier"
+  | "wireguard";
 export type TailscaleMode = "off" | "serve" | "funnel";
 export type NodeManagerChoice = "npm" | "pnpm" | "bun";
 export type ChannelChoice = ChannelId;

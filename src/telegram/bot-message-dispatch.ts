@@ -251,6 +251,26 @@ export const dispatchTelegramMessage = async ({
     skippedNonSilent: 0,
   };
 
+  // Send thinking indicator if enabled
+  let thinkingMessageId: number | undefined;
+  if (telegramCfg.thinkingIndicator && telegramCfg.thinkingIndicator !== "off") {
+    try {
+      const result = await bot.api.sendMessage(chatId, "🤔 Thinking...", {
+        message_thread_id: threadSpec.id,
+        disable_notification: true,
+      });
+      // Store message ID for transient cleanup (on response or no-response)
+      if (telegramCfg.thinkingIndicator === "transient") {
+        thinkingMessageId = result.message_id;
+      }
+    } catch {
+      // Ignore send errors
+    }
+  }
+
+  // Track transient tool activity timeouts for cleanup
+  const toolActivityTimeouts: ReturnType<typeof setTimeout>[] = [];
+
   const { queuedFinal } = await dispatchReplyWithBufferedBlockDispatcher({
     ctx: ctxPayload,
     cfg,
@@ -260,6 +280,15 @@ export const dispatchTelegramMessage = async ({
         if (info.kind === "final") {
           await flushDraft();
           draftStream?.stop();
+          // Delete transient thinking indicator when response arrives
+          if (thinkingMessageId) {
+            try {
+              await bot.api.deleteMessage(chatId, thinkingMessageId);
+            } catch {
+              // Ignore deletion errors
+            }
+            thinkingMessageId = undefined;
+          }
         }
         const result = await deliverReplies({
           replies: [payload],
@@ -305,6 +334,40 @@ export const dispatchTelegramMessage = async ({
       disableBlockStreaming,
       onPartialReply: draftStream ? (payload) => updateDraftFromPartial(payload.text) : undefined,
       onModelSelected,
+      onToolActivity:
+        telegramCfg.toolActivity === "off" || !telegramCfg.toolActivity
+          ? undefined
+          : draftStream
+            ? (event) => {
+                if (event.phase === "start" && event.summary) {
+                  // Show tool activity in draft while working
+                  draftStream.update(event.summary);
+                }
+              }
+            : async (event) => {
+                // Fallback: send actual message for tool activity when draft streaming unavailable
+                if (event.phase === "start" && event.summary) {
+                  try {
+                    const result = await bot.api.sendMessage(chatId, event.summary, {
+                      message_thread_id: threadSpec.id,
+                      disable_notification: true,
+                    });
+                    // Auto-delete transient messages after 3 seconds
+                    if (telegramCfg.toolActivity === "transient" && result.message_id) {
+                      const timeoutId = setTimeout(async () => {
+                        try {
+                          await bot.api.deleteMessage(chatId, result.message_id);
+                        } catch {
+                          // Ignore deletion errors
+                        }
+                      }, 3000);
+                      toolActivityTimeouts.push(timeoutId);
+                    }
+                  } catch {
+                    // Ignore send errors
+                  }
+                }
+              },
     },
   });
   draftStream?.stop();
@@ -328,6 +391,21 @@ export const dispatchTelegramMessage = async ({
   }
 
   const hasFinalResponse = queuedFinal || sentFallback;
+
+  // Clean up transient thinking indicator if no response was delivered
+  if (!hasFinalResponse && thinkingMessageId) {
+    try {
+      await bot.api.deleteMessage(chatId, thinkingMessageId);
+    } catch {
+      // Ignore deletion errors
+    }
+  }
+
+  // Clear any pending tool activity timeouts
+  for (const timeoutId of toolActivityTimeouts) {
+    clearTimeout(timeoutId);
+  }
+
   if (!hasFinalResponse) {
     if (isGroup && historyKey) {
       clearHistoryEntriesIfEnabled({ historyMap: groupHistories, historyKey, limit: historyLimit });

@@ -78,7 +78,8 @@ describe("CronService", () => {
     await cronB.status();
 
     expect(enqueueSystemEvent).toHaveBeenCalledTimes(1);
-    expect(requestHeartbeatNow).toHaveBeenCalledTimes(1);
+    // wakeMode=next-heartbeat should not force a heartbeat.
+    expect(requestHeartbeatNow).toHaveBeenCalledTimes(0);
 
     cronA.stop();
     cronB.stop();

@@ -23,6 +23,7 @@ export type AuthChoiceGroupId =
   | "synthetic"
   | "venice"
   | "qwen"
+  | "nebius-token-factory"
   | "xai";
 
 export type AuthChoiceGroup = {
@@ -134,6 +135,12 @@ const AUTH_CHOICE_GROUP_DEFS: {
     hint: "Account ID + Gateway ID + API key",
     choices: ["cloudflare-ai-gateway-api-key"],
   },
+  {
+    value: "nebius-token-factory",
+    label: "Nebius Token Factory",
+    hint: "OpenAI-compatible",
+    choices: ["nebius-token-factory-api-key"],
+  },
 ];
 
 export function buildAuthChoiceOptions(params: {
@@ -180,6 +187,10 @@ export function buildAuthChoiceOptions(params: {
     value: "venice-api-key",
     label: "Venice AI API key",
     hint: "Privacy-focused inference (uncensored models)",
+  });
+  options.push({
+    value: "nebius-token-factory-api-key",
+    label: "Nebius Token Factory API key",
   });
   options.push({
     value: "github-copilot",

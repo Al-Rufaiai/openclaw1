@@ -16,6 +16,18 @@ export const MOONSHOT_DEFAULT_MAX_TOKENS = 8192;
 export const KIMI_CODING_MODEL_ID = "k2p5";
 export const KIMI_CODING_MODEL_REF = `kimi-coding/${KIMI_CODING_MODEL_ID}`;
 
+export const QIANFAN_BASE_URL = "https://qianfan.baidubce.com/v2";
+export const QIANFAN_DEFAULT_MODEL_ID = "deepseek-v3.2";
+export const QIANFAN_DEFAULT_MODEL_REF = `qianfan/${QIANFAN_DEFAULT_MODEL_ID}`;
+export const QIANFAN_DEFAULT_CONTEXT_WINDOW = 98304;
+export const QIANFAN_DEFAULT_MAX_TOKENS = 32768;
+export const QIANFAN_DEFAULT_COST = {
+  input: 0,
+  output: 0,
+  cacheRead: 0,
+  cacheWrite: 0,
+};
+
 // Pricing: MiniMax doesn't publish public rates. Override in models.json for accurate costs.
 export const MINIMAX_API_COST = {
   input: 15,
@@ -93,6 +105,17 @@ export function buildMoonshotModelDefinition(): ModelDefinitionConfig {
   };
 }
 
+export function buildQianfanModelDefinition(): ModelDefinitionConfig {
+  return {
+    id: QIANFAN_DEFAULT_MODEL_ID,
+    name: "DEEPSEEK V3.2",
+    reasoning: true,
+    input: ["text"],
+    cost: QIANFAN_DEFAULT_COST,
+    contextWindow: QIANFAN_DEFAULT_CONTEXT_WINDOW,
+    maxTokens: QIANFAN_DEFAULT_MAX_TOKENS,
+  };
+}
 export const XAI_BASE_URL = "https://api.x.ai/v1";
 export const XAI_DEFAULT_MODEL_ID = "grok-4";
 export const XAI_DEFAULT_MODEL_REF = `xai/${XAI_DEFAULT_MODEL_ID}`;

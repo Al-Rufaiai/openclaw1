@@ -35,6 +35,7 @@ export type AuthChoice =
   | "github-copilot"
   | "copilot-proxy"
   | "qwen-portal"
+  | "aliyun-bailian-api-key"
   | "xai-api-key"
   | "skip";
 export type GatewayAuthChoice = "token" | "password";
@@ -79,6 +80,7 @@ export type OnboardOptions = {
   minimaxApiKey?: string;
   syntheticApiKey?: string;
   veniceApiKey?: string;
+  aliyunBailianApiKey?: string;
   opencodeZenApiKey?: string;
   xaiApiKey?: string;
   gatewayPort?: number;
